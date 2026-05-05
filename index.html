@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ô chữ bí mật - MUỐI ĂN</title>
+<style>
+  :root {
+    /* ĐẶC BIỆT: Tự động co giãn kích thước dựa vào chiều cao thực tế của màn hình (vh) */
+    --cell-size: min(8.5vh, 60px); 
+    --row-gap: min(1vh, 8px);    
+    --grid-pad: min(2vh, 16px);  
+  }
+
+  body{
+    margin:0; height:100vh; width: 100vw; display:flex; justify-content:center; align-items:center;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: linear-gradient(135deg,#0b3b45,#082a31);
+    color:#eaf7fb;
+    overflow: hidden;
+  }
+  .app{
+    width: 100vw; height: 100vh; max-height: none; max-width: none; /* Chiếm trọn 100% màn hình */
+    border-radius: 0; /* Bỏ bo góc để tràn viền hoàn toàn */
+    overflow:hidden;
+    border: none;
+    background: transparent;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+  .top{
+    padding: min(1.5vh, 10px) 20px; font-size: clamp(24px, 4vw, min(4.5vh, 36px)); font-weight:900;
+    border-bottom:1px solid rgba(255,255,255,.10);
+    background: rgba(0,0,0,.15);
+    text-align: center;
+  }
+  
+  /* Bố cục 3 cột */
+  .main{
+    display:grid; 
+    grid-template-columns: 200px 1fr 70px; /* Thu gọn nhẹ 2 bên */
+    gap:16px; padding: min(1.5vh, 12px) 20px; 
+    flex: 1; 
+    overflow-y: hidden; /* Cố định layout vừa vặn, không cuộn */
+    align-content: center; /* Đẩy tất cả vào giữa màn hình dọc */
+    align-items: start;
+  }
+  @media (max-width: 800px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; gap: 10px; align-content: start; align-items: stretch; padding: 10px; }
+    .left { flex-direction: row !important; overflow-x: auto; padding: 0 !important; height: auto !important; margin-bottom: 5px; }
+    .qbtn { flex: 0 0 auto; width: 100px; text-align: center; margin-bottom: 0 !important; margin-right: 5px; height: 38px !important; font-size: 16px !important; }
+    .right { display: none !important; }
+    .gridwrap { align-items: center !important; justify-content: flex-start !important; padding: 10px !important; }
+  }
+
+  /* CỘT TRÁI: CÂU HỎI */
+  .left{ 
+    display:flex; flex-direction:column; 
+    padding-top: calc(var(--grid-pad) + 1px); 
+    overflow-y: auto; 
+  }
+  .qbtn{
+    border:none; cursor:pointer;
+    height: var(--cell-size); 
+    margin-bottom: var(--row-gap); 
+    padding:0 12px; border-radius:12px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg,#1d7c8d,#1a6674);
+    color:#eaf7fb; font-weight:900; font-size: min(3vh, 22px); 
+    border:1px solid rgba(255,255,255,.12);
+    transition: filter 0.2s;
+    width: 100%; box-sizing: border-box;
+  }
+  .qbtn:hover { filter: brightness(1.1); }
+  .qbtn.active{ outline:2px solid rgba(91,210,255,.95); background: linear-gradient(180deg,#269ab0,#207d8f); z-index: 10; }
+  .qbtn.done{ background: linear-gradient(180deg,#62d36e,#3ca854); color:#0a2f38; }
+
+  /* CỘT PHẢI: SỐ THỨ TỰ */
+  .right{ 
+    display:flex; flex-direction:column; align-items:center; 
+    padding-top: calc(var(--grid-pad) + 1px); 
+    overflow-y: auto; 
+  }
+  .num{
+    width: var(--cell-size); height: var(--cell-size); 
+    margin-bottom: var(--row-gap);
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background: rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.14);
+    font-weight:1000; font-size: min(3.5vh, 24px); 
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  .num.done{ background: rgba(98,211,110,.9); color:#0a2f38; box-shadow: 0 0 10px rgba(98,211,110,.4); }
+
+  /* CỘT GIỮA: LƯỚI & ĐIỀU KHIỂN */
+  .center{ 
+    display:flex; flex-direction:column; 
+    gap: min(1.5vh, 12px); /* Tự động ép khoảng cách lại nếu màn hình lùn */
+  } 
+  
+  .gridwrap{
+    border-radius:16px;
+    background: rgba(0,0,0,.18);
+    border:1px solid rgba(255,255,255,.10);
+    padding: var(--grid-pad); 
+    display:flex; justify-content:center; 
+    align-items: center; 
+    overflow: auto;
+    flex-shrink: 0; 
+  }
+
+  /* Grid Setup */
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(10, var(--cell-size)); 
+    grid-template-rows: repeat(6, var(--cell-size)); 
+    gap: var(--row-gap) min(1vh, 8px); 
+  }
+  .cell{
+    width:var(--cell-size); height:var(--cell-size);
+    border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:1000; text-transform:uppercase;
+    user-select:none; font-size: min(5vh, 40px); 
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+  }
+  .empty{ background: transparent; border:none; color:transparent; pointer-events: none; } 
+  .filled{ background:#8dd34f; border:1px solid rgba(0,0,0,.15); color:transparent; }
+  .keycol{ background:#5bd2ff; border:1px solid rgba(0,0,0,.12); color:transparent; }
+  .revealed{ background:#c9ff88 !important; color:#07323b !important; transform: rotateY(360deg); transition: transform 0.6s, background 0.3s; }
+  .keycol.revealed{ background:#7fe6ff !important; color:#07323b !important; }
+  .highlight{ 
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.9);
+    z-index: 5;
+  }
+
+  /* Phần câu hỏi và nhập liệu ở dưới */
+  .panel{
+    border-radius:14px; padding: min(2vh, 16px) 20px;
+    background: rgba(0,0,0,.14);
+    border:1px solid rgba(255,255,255,.10);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .clue{ margin:0; font-size: min(4.5vh, 40px); font-weight:700; line-height: 1.3; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.6); } 
+  .status{ margin-top: min(1vh, 8px); font-size: min(2.5vh, 22px); color:rgba(234,247,251,.85); font-style: italic; }
+
+  .bottom{
+    display:grid; grid-template-columns:110px 1fr 220px;
+    gap:16px; align-items:center; flex-shrink: 0;
+  }
+  @media (max-width: 600px) {
+    .bottom { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+    .pill { display: none; }
+  }
+
+  .pill{
+    text-align:center; font-weight:1000;
+    padding: min(1.5vh, 14px) 16px; border-radius:14px;
+    background: rgba(0,0,0,.16);
+    border:1px solid rgba(255,255,255,.10);
+    font-size: min(2vh, 18px);
+  }
+  .answer{
+    display:flex; gap:12px; align-items:center;
+    padding: min(1vh, 8px) 12px; border-radius:14px;
+    background: rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);
+  }
+  input{
+    width:100%; border:none; outline:none;
+    font-size: min(4vh, 32px); font-weight:900; 
+    padding: min(1.2vh, 10px) 16px; border-radius:10px;
+    text-transform:uppercase;
+    color:#07323b; background: rgba(255,255,255,.95);
+    letter-spacing: 2px;
+  }
+  input::placeholder { color: #8faab0; font-weight: normal; letter-spacing: 0; font-size: min(2.5vh, 20px); }
+  
+  button{
+    border:none; cursor:pointer; font-weight:1000;
+    padding: min(1.5vh, 12px) 18px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.14);
+    color:#eaf7fb; background: rgba(255,255,255,.10);
+    white-space: nowrap; font-size: min(2.5vh, 20px); 
+    transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  .check{ background: linear-gradient(180deg,#e6b84b,#be8e23); color:#10323a; }
+  .kw{ background: linear-gradient(180deg,#62d36e,#3ca854); color:#0a2f38; }
+  .reset{ background: linear-gradient(180deg,#d84b4b,#a52e2e); }
+
+  /* Modal Styles */
+  .modal-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    display: flex; justify-content: center; align-items: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .modal-overlay.active { opacity: 1; pointer-events: auto; }
+  .modal {
+    background: #124e5e; border: 1px solid rgba(255,255,255,0.2);
+    padding: 30px; border-radius: 20px;
+    width: 90%; max-width: 500px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    text-align: center;
+    transform: scale(0.9); transition: transform 0.3s;
+  }
+  .modal-overlay.active .modal { transform: scale(1); }
+  .modal h3 { margin: 0 0 20px 0; font-size: 32px; color: #5bd2ff; }
+  .modal p { color: #bde0ea; font-size: 20px; margin-bottom: 24px; line-height: 1.4;}
+  .modal input { margin-bottom: 24px; text-align: center; font-size: 32px; padding: 12px; }
+  .modal-btns { display: flex; gap: 12px; justify-content: center; }
+  .modal-btns button { min-width: 120px; font-size: 20px; padding: 14px; }
+  .kw-submit { background: linear-gradient(180deg,#5bd2ff,#2a9bc2); color: #082a31; }
+  .kw-close { background: rgba(255,255,255,0.1); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">Trò chơi: Ô chữ bí mật</div>
+
+  <div class="main">
+    <div class="left" id="leftBtns"></div>
+
+    <div class="center">
+      <div class="gridwrap"><div class="grid" id="grid"></div></div>
+
+      <div class="panel">
+        <p class="clue" id="clueText">Chọn câu hỏi bên trái để bắt đầu khám phá.</p>
+        <div class="status" id="statusText"></div>
+      </div>
+
+      <div class="bottom">
+        <div class="pill">TRẢ LỜI</div>
+
+        <div class="answer">
+          <input id="ans" placeholder="Nhập đáp án..." autocomplete="off"/>
+          <button class="check" id="checkBtn">KIỂM TRA</button>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button class="kw" id="kwBtn">TỪ KHÓA</button>
+          <button class="reset" id="resetBtn">HỦY</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="right" id="rightNums"></div>
+  </div>
+
+  <!-- Keyword Modal -->
+  <div class="modal-overlay" id="kwModal">
+    <div class="modal">
+      <h3>ĐOÁN TỪ KHÓA</h3>
+      <p>Nhập từ khóa hàng dọc:</p>
+      <input id="kwInput" placeholder="VD: MUOIAN..." autocomplete="off"/>
+      <div class="modal-btns">
+        <button class="kw-submit" id="kwSubmit">ĐOÁN</button>
+        <button class="kw-close" id="kwClose">ĐÓNG</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function norm(s){
+    s = (s||"").toUpperCase().trim();
+    const map = {
+      "À":"A","Á":"A","Ả":"A","Ã":"A","Ạ":"A","Ă":"A","Ắ":"A","Ằ":"A","Ẳ":"A","Ẵ":"A","Ặ":"A","Â":"A","Ấ":"A","Ầ":"A","Ẩ":"A","Ẫ":"A","Ậ":"A",
+      "Đ":"D",
+      "È":"E","É":"E","Ẻ":"E","Ẽ":"E","Ẹ":"E","Ê":"E","Ế":"E","Ề":"E","Ể":"E","Ễ":"E","Ệ":"E",
+      "Ì":"I","Í":"I","Ỉ":"I","Ĩ":"I","Ị":"I",
+      "Ò":"O","Ó":"O","Ỏ":"O","Õ":"O","Ọ":"O","Ô":"O","Ố":"O","Ồ":"O","Ổ":"O","Ỗ":"O","Ộ":"O","Ơ":"O","Ớ":"O","Ờ":"O","Ở":"O","Ỡ":"O","Ợ":"O",
+      "Ù":"U","Ú":"U","Ủ":"U","Ũ":"U","Ụ":"U","Ư":"U","Ứ":"U","Ừ":"U","Ử":"U","Ữ":"U","Ự":"U",
+      "Ỳ":"Y","Ý":"Y","Ỷ":"Y","Ỹ":"Y","Ỵ":"Y"
+    };
+    s = s.split("").map(ch => map[ch] || ch).join("");
+    return s.replace(/[^A-Z0-9]/g,"");
+  }
+
+  // --- GAME CONFIGURATION ---
+  const GAME = {
+    rows: 6, // Chốt cứng 6 hàng
+    cols: 10, // Thu hẹp cột từ 18 xuống 10 (loại bỏ khoảng trống 2 bên)
+    keyColumn: 3, // Dịch cột từ khóa khớp với 10 cột mới
+    keyword: "MUOIAN", 
+    words: [
+      {id:1, row:0, clue:"Cấu trúc tinh thể kim loại kiềm theo kiểu lập phương nào?", answer:"TAMKHOI",  anchorIndex:2}, // M
+      {id:2, row:1, clue:"“Cá không ăn muối cá ươn” nói về phương pháp bảo quản nào?", answer:"UOPMUOI", anchorIndex:0}, // U
+      {id:3, row:2, clue:"Nhóm nào gồm những kim loại mạnh nhất trong bảng tuần hoàn?", answer:"NHOMIA",  anchorIndex:2}, // O
+      {id:4, row:3, clue:"Tên loại nước muối dùng trong y học để rửa vết thương, súc miệng, nhỏ mắt,...", answer:"SINHLI", anchorIndex:1}, // I
+      {id:5, row:4, clue:"Từ còn thiếu: “Gừng cay muối ... xin đừng quên nhau”?", answer:"MAN",       anchorIndex:1}, // A
+      {id:6, row:5, clue:"Loại chất trong cơ thể quan trọng cho trao đổi chất, dẫn truyền xung thần kinh?", answer:"DIENGIAI", anchorIndex:3} // N
+    ]
+  };
+
+  for(const w of GAME.words){
+    const a = norm(w.answer);
+    w.col = GAME.keyColumn - w.anchorIndex;
+    if(w.col < 0) w.col = 0;
+    if(w.col + a.length > GAME.cols) w.col = Math.max(0, GAME.cols - a.length);
+  }
+
+  const state = { selected:1, solved:new Set(), revealed:new Set(), solvedKW:false };
+  const key = (r,c)=> `${r},${c}`;
+
+  const board = Array.from({length:GAME.rows},()=>Array.from({length:GAME.cols},()=>({type:"empty", ch:""})));
+  for(const w of GAME.words){
+    const a = norm(w.answer);
+    for(let i=0;i<a.length;i++){
+      const r=w.row, c=w.col+i; 
+      if(r<0||r>=GAME.rows||c<0||c>=GAME.cols) continue;
+      board[r][c].type = (c===GAME.keyColumn) ? "keycol" : "filled";
+      board[r][c].ch = a[i];
+    }
+  }
+
+  const grid = document.getElementById("grid");
+  const leftBtns = document.getElementById("leftBtns");
+  const rightNums = document.getElementById("rightNums");
+  const clueText = document.getElementById("clueText");
+  const statusText = document.getElementById("statusText");
+  const ans = document.getElementById("ans");
+  const kwModal = document.getElementById("kwModal");
+  const kwInput = document.getElementById("kwInput");
+  const kwSubmit = document.getElementById("kwSubmit");
+  const kwClose = document.getElementById("kwClose");
+
+  function render(){
+    grid.innerHTML = "";
+    for(let r=0;r<GAME.rows;r++){
+      for(let c=0;c<GAME.cols;c++){
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const b = board[r][c];
+
+        if(b.type==="empty"){
+          cell.classList.add("empty");
+        }else{
+          cell.classList.add(b.type==="keycol" ? "keycol" : "filled");
+          if(state.revealed.has(key(r,c))){
+            cell.classList.add("revealed");
+            cell.textContent = b.ch;
+          }else{
+            cell.textContent = ""; 
+          }
+        }
+
+        const w = GAME.words.find(x=>x.id===state.selected);
+        if(w){
+            const a = norm(w.answer);
+            if(r===w.row && c>=w.col && c<w.col+a.length){
+              cell.classList.add("highlight");
+            }
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    leftBtns.innerHTML="";
+    for(const w of GAME.words){
+      const btn = document.createElement("button");
+      btn.className="qbtn";
+      if(w.id===state.selected) btn.classList.add("active");
+      if(state.solved.has(w.id)) btn.classList.add("done");
+      btn.textContent = "Câu " + w.id;
+      btn.onclick = ()=>{ 
+          state.selected=w.id; 
+          ans.value=""; 
+          ans.focus(); 
+          statusText.textContent = "";
+          render(); 
+      };
+      leftBtns.appendChild(btn);
+    }
+
+    rightNums.innerHTML="";
+    for(let i=1;i<=6;i++){
+      const n=document.createElement("div");
+      n.className="num";
+      if(state.solved.has(i)) n.classList.add("done");
+      n.textContent=i;
+      rightNums.appendChild(n);
+    }
+
+    const cw = GAME.words.find(x=>x.id===state.selected);
+    if(cw){
+        clueText.textContent = `Câu ${cw.id}: ${cw.clue}`;
+        if(state.solved.has(cw.id)){
+             statusText.style.color = "#62d36e";
+             statusText.textContent = "✅ Đã mở đáp án.";
+        } else if(!statusText.textContent.includes("❌")) {
+             statusText.style.color = "rgba(234,247,251,.75)";
+             statusText.textContent = "ℹ️ Nhập đáp án rồi bấm KIỂM TRA.";
+        }
+    }
+  }
+
+  function revealWord(id){
+    const w = GAME.words.find(x=>x.id===id);
+    const a = norm(w.answer);
+    for(let i=0;i<a.length;i++){
+      state.revealed.add(key(w.row, w.col+i));
+    }
+    state.solved.add(id);
+    if(GAME.words.every(x=>state.solved.has(x.id)) && !state.solvedKW){
+      revealKW();
+    }
+  }
+
+  function revealKW(){
+    for(let r=0;r<GAME.rows;r++){
+      if(board[r][GAME.keyColumn].type!=="empty"){
+        state.revealed.add(key(r,GAME.keyColumn));
+      }
+    }
+    state.solvedKW=true;
+  }
+
+  document.getElementById("checkBtn").onclick = ()=>{
+    const w = GAME.words.find(x=>x.id===state.selected);
+    if(state.solved.has(w.id)) return;
+
+    if(norm(ans.value)===norm(w.answer)){
+      revealWord(w.id);
+      ans.value="";
+      statusText.style.color="#62d36e";
+      statusText.textContent="✅ Chính xác! Đã mở hàng ngang.";
+      render();
+    }else{
+      statusText.style.color="#ff6b6b";
+      statusText.textContent="❌ Chưa đúng. Thử lại nhé!";
+      grid.classList.add("shake");
+      setTimeout(()=>grid.classList.remove("shake"), 500);
+    }
+  };
+
+  document.getElementById("kwBtn").onclick = ()=>{
+    kwInput.value = "";
+    kwModal.classList.add("active");
+    kwInput.focus();
+  };
+  kwClose.onclick = ()=>{ kwModal.classList.remove("active"); };
+  kwSubmit.onclick = ()=>{
+    const guess = norm(kwInput.value);
+    if(guess === norm(GAME.keyword)){
+      revealKW();
+      kwModal.classList.remove("active");
+      alert("🎉 CHÚC MỪNG! BẠN ĐÃ ĐOÁN ĐÚNG TỪ KHÓA: " + GAME.keyword);
+      render();
+    } else {
+      alert("❌ Từ khóa chưa đúng. Hãy thử lại!");
+      kwInput.value = "";
+      kwInput.focus();
+    }
+  };
+  document.getElementById("resetBtn").onclick = ()=>{
+    if(confirm("Bạn có chắc muốn chơi lại từ đầu?")){
+        state.selected=1; state.solved=new Set(); state.revealed=new Set(); state.solvedKW=false;
+        ans.value="";
+        statusText.textContent="";
+        render();
+    }
+  };
+
+  ans.addEventListener("keydown",(e)=>{ if(e.key==="Enter") document.getElementById("checkBtn").click(); });
+  kwInput.addEventListener("keydown",(e)=>{ if(e.key==="Enter") kwSubmit.click(); });
+
+  render();
+</script>
+</body>
+</html>
